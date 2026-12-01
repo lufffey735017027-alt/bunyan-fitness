@@ -1,53 +1,83 @@
 name: Build Bunyan APK
+
 on:
   workflow_dispatch:
   push:
     branches: [main]
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
       - name: Prepare Android project
         shell: bash
         run: |
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
           mkdir -p app/src/main/assets app/src/main/java/com/bunyan/fitness app/src/main/res/drawable
           cp index.html app/src/main/assets/index.html
+
           cat > settings.gradle <<'GRADLE'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
           rootProject.name = 'BunyanFitness'
           include ':app'
           GRADLE
+
           cat > app/build.gradle <<'GRADLE'
           plugins { id 'com.android.application' version '8.7.3' }
           android {
             namespace 'com.bunyan.fitness'
             compileSdk 35
-            defaultConfig { applicationId 'com.bunyan.fitness'; minSdk 23; targetSdk 34; versionCode 1; versionName '2.0' }
+            defaultConfig {
+              applicationId 'com.bunyan.fitness'
+              minSdk 23
+              targetSdk 34
+              versionCode 1
+              versionName '2.0'
+            }
           }
           GRADLE
+
           cat > app/src/main/AndroidManifest.xml <<'XML'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <application android:label="بُنيان FITNESS" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:supportsRtl="true">
-              <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
             </application>
           </manifest>
           XML
+
           cat > app/src/main/res/drawable/logo.xml <<'XML'
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#101512" android:pathData="M0,0H108V108H0Z"/><path android:fillColor="#B6F34B" android:pathData="M14,40H25V68H14Z M28,30H42V78H28Z M42,48H66V60H42Z M66,30H80V78H66Z M83,40H94V68H83Z"/></vector>
           XML
+
           cat > app/src/main/java/com/bunyan/fitness/MainActivity.java <<'JAVA'
           package com.bunyan.fitness;
           import android.app.Activity;
@@ -57,21 +87,89 @@ jobs:
           import android.webkit.*;
           import java.io.OutputStream;
           import java.nio.charset.StandardCharsets;
+
           public class MainActivity extends Activity {
-            WebView web; ValueCallback<Uri[]> chooser; String pendingBackup;
-            @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(0xff101512);getWindow().setNavigationBarColor(0xff101512);web=new WebView(this);setContentView(web);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(true);web.addJavascriptInterface(new Bridge(),"BunyanNative");web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}});web.setWebChromeClient(new WebChromeClient(){@Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams p){if(chooser!=null)chooser.onReceiveValue(null);chooser=cb;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("video/*");i.addCategory(Intent.CATEGORY_OPENABLE);try{startActivityForResult(i,10);}catch(Exception e){chooser.onReceiveValue(null);chooser=null;}return true;}});web.loadUrl("file:///android_asset/index.html");}
-            public class Bridge {@JavascriptInterface public void backup(String json){runOnUiThread(()->{pendingBackup=json;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("application/json");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"bunyan-backup.json");startActivityForResult(i,11);});}}
-            @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(req==10&&chooser!=null){chooser.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);chooser=null;}if(req==11&&result==RESULT_OK&&data!=null&&pendingBackup!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){out.write(pendingBackup.getBytes(StandardCharsets.UTF_8));}catch(Exception e){android.widget.Toast.makeText(this,"تعذر حفظ النسخة",0).show();}pendingBackup=null;}}
+            WebView web;
+            ValueCallback<Uri[]> chooser;
+            String pendingBackup;
+
+            @Override
+            public void onCreate(Bundle b) {
+              super.onCreate(b);
+              getWindow().setStatusBarColor(0xff101512);
+              getWindow().setNavigationBarColor(0xff101512);
+              web = new WebView(this);
+              setContentView(web);
+              web.getSettings().setJavaScriptEnabled(true);
+              web.getSettings().setDomStorageEnabled(true);
+              web.getSettings().setAllowFileAccess(false);
+              web.getSettings().setAllowContentAccess(true);
+              web.addJavascriptInterface(new Bridge(), "BunyanNative");
+              web.setWebViewClient(new WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                  return true;
+                }
+              });
+              web.setWebChromeClient(new WebChromeClient() {
+                @Override
+                public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                  if (chooser != null) chooser.onReceiveValue(null);
+                  chooser = cb;
+                  Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                  i.setType("video/*");
+                  i.addCategory(Intent.CATEGORY_OPENABLE);
+                  try {
+                    startActivityForResult(i, 10);
+                  } catch (Exception e) {
+                    chooser.onReceiveValue(null);
+                    chooser = null;
+                  }
+                  return true;
+                }
+              });
+              web.loadUrl("file:///android_asset/index.html");
+            }
+
+            public class Bridge {
+              @JavascriptInterface
+              public void backup(String json) {
+                runOnUiThread(() -> {
+                  pendingBackup = json;
+                  Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                  i.setType("application/json");
+                  i.addCategory(Intent.CATEGORY_OPENABLE);
+                  i.putExtra(Intent.EXTRA_TITLE, "bunyan-backup.json");
+                  startActivityForResult(i, 11);
+                });
+              }
+            }
+
+            @Override
+            protected void onActivityResult(int req, int result, Intent data) {
+              super.onActivityResult(req, result, data);
+              if (req == 10 && chooser != null) {
+                chooser.onReceiveValue(result == RESULT_OK && data != null && data.getData() != null ? new Uri[]{data.getData()} : null);
+                chooser = null;
+              }
+              if (req == 11 && result == RESULT_OK && data != null && pendingBackup != null) {
+                try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+                  out.write(pendingBackup.getBytes(StandardCharsets.UTF_8));
+                } catch (Exception e) {
+                  android.widget.Toast.makeText(this, "تعذر حفظ النسخة", android.widget.Toast.LENGTH_SHORT).show();
+                }
+                pendingBackup = null;
+              }
+            }
           }
           JAVA
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('app/src/main/assets/index.html')
-          s=p.read_text(); s=s.replace('function backup(){','function backup(){if(window.BunyanNative){BunyanNative.backup(JSON.stringify(s,null,2));return;}'); p.write_text(s)
-          PY
+
       - name: Build APK
         run: gradle --no-daemon assembleDebug
-      - uses: actions/upload-artifact@v4
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: Bunyan-Fitness-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
