@@ -21,7 +21,7 @@ jobs:
       - name: Prepare Android project
         shell: bash
         run: |
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
           mkdir -p app/src/main/assets app/src/main/java/com/bunyan/fitness app/src/main/res/drawable
           cp index.html app/src/main/assets/index.html
           cat > settings.gradle <<'GRADLE'
